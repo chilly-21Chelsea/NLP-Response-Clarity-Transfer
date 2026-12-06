@@ -7,6 +7,7 @@ import pandas as pd
 from docx import Document
 from docx.enum.table import WD_ALIGN_VERTICAL
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_LINE_SPACING
+from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Inches, Pt, RGBColor
 from docx.table import _Cell
@@ -64,6 +65,44 @@ def append_plain(cell, text: str, *, size: float = 9.5) -> None:
     format_paragraph(paragraph, size=size)
     run = paragraph.add_run(text)
     set_run_font(run, "宋体", size, False, BLACK)
+
+
+def insert_answer_after(
+    anchor,
+    text: str,
+    *,
+    lead: str = "实际做法与结果：",
+    size: float = 9.2,
+):
+    paragraph_element = OxmlElement("w:p")
+    anchor._p.addnext(paragraph_element)
+    paragraph = Paragraph(paragraph_element, anchor._parent)
+    format_paragraph(paragraph, size=size)
+    lead_run = paragraph.add_run(lead)
+    set_run_font(lead_run, "宋体", size, True, DARK_BLUE)
+    body = paragraph.add_run(text)
+    set_run_font(body, "宋体", size, False, BLACK)
+    return paragraph
+
+
+def insert_picture_caption_after(anchor, path: Path, caption: str, width: float):
+    picture_element = OxmlElement("w:p")
+    anchor._p.addnext(picture_element)
+    picture_paragraph = Paragraph(picture_element, anchor._parent)
+    picture_paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    picture_paragraph.paragraph_format.space_before = Pt(3)
+    picture_paragraph.paragraph_format.space_after = Pt(2)
+    picture_paragraph.paragraph_format.keep_with_next = True
+    picture_paragraph.add_run().add_picture(str(path), width=Inches(width))
+
+    caption_element = OxmlElement("w:p")
+    picture_paragraph._p.addnext(caption_element)
+    caption_paragraph = Paragraph(caption_element, picture_paragraph._parent)
+    format_paragraph(caption_paragraph, size=8.8, align=WD_ALIGN_PARAGRAPH.CENTER)
+    caption_paragraph.paragraph_format.keep_together = True
+    run = caption_paragraph.add_run(caption)
+    set_run_font(run, "宋体", 8.8, False, BLACK)
+    return caption_paragraph
 
 
 def find_paragraph(cell, prefix: str):
@@ -194,8 +233,11 @@ def create_template_figures() -> dict[str, Path]:
     return {
         "labels": Path(r"D:\Important\3自然语言处理\NLP_Assignment\fig1_label_distribution.png"),
         "evasion": RESULT_STEP2 / "figures" / "qevasion_evasion_distribution.png",
+        "overview": ASSETS / "qevasion_eda_overview.png",
         "lengths": ASSETS / "qevasion_length_boxplots.png",
         "confusion": RESULT_STEP2 / "figures" / "confusion_minilm_chunk_interaction_logreg.png",
+        "model_comparison": RESULT_STEP4 / "figures" / "qevasion_model_comparison.png",
+        "transfer": RESULT_STEP4 / "figures" / "qnli_transfer_comparison.png",
         "screenshot": PROJECT_ROOT / "document_work" / "screenshots" / "run_result_screenshot.png",
     }
 
@@ -336,6 +378,117 @@ def build_template_report() -> Path:
         "主导整体评分；Macro-F1 能与混淆矩阵和类别级指标配合，定位模型究竟在哪个类别失效，因此比 Accuracy 更能"
         "反映模型是否真正区分明确回答、含糊回答和明确不答。",
     )
+
+    data_steps = [
+        (
+            "安装 datasets",
+            "本项目在 Python 3.13.15 环境中安装 datasets、pandas、scikit-learn、matplotlib、"
+            "seaborn、sentence-transformers 和 torch，并记录版本信息。",
+        ),
+        (
+            "使用 load_dataset",
+            "使用 load_dataset('ailsntua/QEvasion') 读取 train 和 test；训练集 3,448 条，"
+            "测试集 308 条，并保存下载日期、字段列表和数据源信息。",
+        ),
+        (
+            "保留 question",
+            "保留 question、interview_answer、clarity_label、evasion_label、president、title、"
+            "date 和 url；分组字段 group 使用采访 URL，以避免同一采访跨集合。",
+        ),
+        (
+            "检查缺失值",
+            "核心字段 question、interview_answer、clarity_label 的缺失数均为 0；原始训练集有 46 条"
+            "完全重复，统一空白规范化后检测到 60 条输入重复。",
+        ),
+        (
+            "构造统一样本",
+            "构造 text_a=question、text_b=interview_answer、label=clarity_label、group=url；"
+            "QNLI 使用 question、sentence 和 entailment 标签，并固定 30,000/2,000 条实验样本。",
+        ),
+    ]
+    for prefix, answer in data_steps:
+        insert_answer_after(find_paragraph(method.cell(1, 0), prefix), answer)
+
+    eda_first = find_paragraph(method.cell(3, 0), "统计训练集和测试集")
+    eda_first_answer = insert_answer_after(
+        eda_first,
+        "训练集 3,448 条、测试集 308 条；question、interview_answer、clarity_label、evasion_label、"
+        "president、title、date、url 为文本，question_order、index、annotator_id 为整数，"
+        "inaudible、multiple_questions、affirmative_questions 为布尔值。训练集三个核心字段缺失率均为"
+        "0%；测试集 question、interview_answer、clarity_label 缺失率均为 0%，title、date、president、"
+        "evasion_label 缺失率均为 100%。",
+    )
+    insert_picture_caption_after(
+        eda_first_answer,
+        figures["overview"],
+        "EDA 图1  样本数、关键字段缺失比例与训练集 president 分布。图中显示训练集和测试集核心字段"
+        "均无缺失，而测试集元数据字段缺失；训练集由 Trump、Obama、Bush 和 Biden 四类采访构成。",
+        5.0,
+    )
+
+    eda_label = find_paragraph(method.cell(3, 0), "绘制 clarity_label 和 evasion_label")
+    eda_label_answer = insert_answer_after(
+        eda_label,
+        "高层标签中训练集为 Ambivalent 2,040、Clear Reply 1,052、Clear Non-Reply 356；测试集为"
+        "206、79、23。细粒度 evasion_label 中 Explicit 1,052 条、Dodging 706 条、Implicit 488 条，"
+        "其余策略依次减少；两类分布均明显不均衡。",
+    )
+    eda_label_caption = insert_picture_caption_after(
+        eda_label_answer,
+        figures["labels"],
+        "EDA 图2  clarity_label 在训练集和测试集中的分布。Ambivalent 在两个数据集中均为最多类别，"
+        "Clear Non-Reply 最少，说明多数类策略可能获得较高 Accuracy 但较低 Macro-F1。",
+        5.0,
+    )
+    insert_picture_caption_after(
+        eda_label_caption,
+        figures["evasion"],
+        "EDA 图3  evasion_label 细粒度类别分布。Explicit、Dodging 和 Implicit 占主要部分，"
+        "Declining to answer、Claims ignorance 和 Clarification 等少数策略样本较少。",
+        4.9,
+    )
+
+    eda_length = find_paragraph(method.cell(3, 0), "绘制 question 与 interview_answer")
+    eda_length_answer = insert_answer_after(
+        eda_length,
+        "按 clarity_label 分别统计问题和回答的字符长度，并绘制箱线图。问题中位长度约 74 字符，"
+        "回答中位长度约 1,156 字符；Ambivalent 的回答长度上四分位最高，Clear Non-Reply 相对较短。",
+    )
+    insert_picture_caption_after(
+        eda_length_answer,
+        figures["lengths"],
+        "EDA 图4  question 与 interview_answer 按 clarity_label 分组的长度分布。回答远长于问题，"
+        "Ambivalent 的长度分布最分散，说明截断和长文本表示会直接影响类别判断。",
+        5.2,
+    )
+
+    eda_source = find_paragraph(method.cell(3, 0), "按 president 或 title")
+    eda_source_answer = insert_answer_after(
+        eda_source,
+        "训练集中 Donald J. Trump 1,325 条、Barack Obama 1,010 条、George W. Bush 714 条、"
+        "Joseph R. Biden 399 条；共有 175 个不同 title 和 287 个采访 URL，笼统标题"
+        "“The President's News Conference”出现 1,626 次。训练集与测试集有 39 个相同 URL，"
+        "对应训练集 590 条、测试集 118 条。测试集 title、date、president 全缺失，因此正式验证"
+        "以 URL 为分组依据，并额外报告去除同源采访后的结果。",
+    )
+    insert_picture_caption_after(
+        eda_source_answer,
+        figures["overview"],
+        "EDA 图5  再次展示 president 样本量与核心字段缺失情况，用于判断来源集中和元数据缺失风险。"
+        "由于测试集缺少 president/title，泄漏检查使用 URL 而不是总统姓名。",
+        4.8,
+    )
+
+    eda_metric = find_paragraph(method.cell(3, 0), "用不少于 150 字")
+    insert_answer_after(
+        eda_metric,
+        "本任务不能只用 Accuracy 作为主指标。训练集中 Ambivalent 占 59.16%，Clear Non-Reply 只占"
+        "10.32%，测试集同样明显不均衡。若模型大量预测多数类，Accuracy 可能较高，但少数类 Recall 会很低，"
+        "模型会掩盖明确回答和明确不答上的失败。Macro-F1 先分别计算三个类别的 Precision 和 Recall，"
+        "再对各类 F1 等权平均；它既惩罚漏判少数类，也惩罚把其他类别误判成少数类。由于三个类别的业务代价"
+        "接近，不能让样本量最大的类别主导整体评分；Macro-F1 能与混淆矩阵和类别级指标配合，定位模型"
+        "究竟在哪个类别失效，因此比 Accuracy 更能反映模型是否真正区分明确回答、含糊回答和明确不答。",
+    )
     fill_table1(table1)
     p_table2 = find_paragraph(task_cell, "表2")
     p_intro = p_table2.insert_paragraph_before()
@@ -346,6 +499,7 @@ def build_template_report() -> Path:
     )
     set_run_font(run, "宋体", 9.2, False, BLACK)
     fill_table2(table2)
+    p_table2.paragraph_format.page_break_before = True
     append_answer(
         spanning_cell(table1, 6),
         "基线A把 question 与 interview_answer 用“[SEP]”拼接，比较词级 unigram 和 unigram+bigram，并比较 "
@@ -368,6 +522,67 @@ def build_template_report() -> Path:
         "做敏感性分析。QNLI 固定30,000条训练池和2,000条评估集，数据效率实验比较10%、30%、100%三个比例，"
         "种子为42、52、62并报告均值和标准差。直接迁移、目标域基线和适配训练统一采用二分类标签口径。",
     )
+    baseline_cell = spanning_cell(table1, 6)
+    for prefix, answer in (
+        (
+            "基线A：",
+            "实际采用 TF-IDF + Logistic Regression，分别比较 unigram/uni+bigram 与 balanced/none 四种组合。",
+        ),
+        (
+            "将 question 与 answer",
+            "输入为 question+[SEP]+answer，min_df=2、max_df=0.98、sublinear_tf=True；逻辑回归 C=2.0、"
+            "max_iter=4000、种子42。balanced unigram 的 Accuracy 为52.27%，Macro-F1为40.94%。",
+        ),
+        ("基线B：", "实际采用 all-MiniLM-L6-v2 预训练句向量并训练逻辑回归分类器。"),
+        (
+            "Sentence Transformer",
+            "拼接基线将回答截成前1400字符和后600字符，编码为384维向量，Accuracy为42.86%、Macro-F1为35.76%；"
+            "改进模型编码问题和回答首、中、尾3个1200字符片段，并加入交互及文本统计特征，Macro-F1提升到44.99%。",
+        ),
+        (
+            "BERT / RoBERTa",
+            "未进行 BERT/RoBERTa 全参数微调；采用 MiniLM 特征级适配以控制 CPU 成本，并保持全部模型使用同一数据划分。",
+        ),
+        ("小型指令模型", "未混用外部 LLM 分类结果，所有主表结果均来自本地可复现实验。"),
+        ("可从近期发表", "方法参考 QEvasion、GLUE/QNLI、Sentence-BERT 和 MiniLM 工作。"),
+        ("所有模型必须使用", "已确认所有模型统一使用官方 test、三分类标签映射和 Macro-F1 主指标。"),
+    ):
+        insert_answer_after(find_paragraph(baseline_cell, prefix), answer)
+
+    training_cell = spanning_cell(table1, 8)
+    for prefix, answer in (
+        ("随机种子", "固定 Python、NumPy、scikit-learn 和分类器随机种子42。"),
+        (
+            "预处理",
+            "TF-IDF 输入不固定截断；MiniLM 拼接约2200字符；分块模型最多3片、每片1200字符；统一压缩连续空白并保留标点。",
+        ),
+        (
+            "训练",
+            "逻辑回归不涉及学习率；TF-IDF及迁移模型 max_iter=4000，MiniLM分类器 max_iter=5000，均使用 "
+            "class_weight=balanced。",
+        ),
+        (
+            "输出",
+            "保存 gold、prediction、is_error、三类概率和 confidence，并输出 metrics JSON、classification report "
+            "和混淆矩阵。",
+        ),
+        (
+            "公平性",
+            "QEvasion使用GroupKFold；QNLI数据效率使用42、52、62三个抽样种子，100%设置重复结果标准差为0。",
+        ),
+    ):
+        insert_answer_after(find_paragraph(training_cell, prefix), answer)
+
+    evaluation_cell = spanning_cell(table1, 10)
+    for prefix, answer in (
+        ("主指标：Macro-F1", "最终同时报告Accuracy、Macro-Precision、Macro-Recall、Macro-F1和类别级结果。"),
+        ("必须提交混淆矩阵", "已比较7组本地模型并提交最佳MiniLM混淆矩阵；图1展示三类错误分布。"),
+        (
+            "若测试标签不可用",
+            "QEvasion官方test标签可用；另构造190条去除同源采访的测试子集，训练内部采用按URL分组的5折验证。",
+        ),
+    ):
+        insert_answer_after(find_paragraph(evaluation_cell, prefix), answer)
     append_answer(
         task_cell,
         "所有模型固定随机种子 42。TF-IDF 使用词级 1-gram 或 1-2 gram、min_df=2、max_df=0.98、"
@@ -389,10 +604,34 @@ def build_template_report() -> Path:
         "PyTorch 2.14.1 CPU。数据读取、模型训练、指标生成和图表生成均由 run_step1.ps1 至 run_step4.ps1 "
         "执行。第一步七项确定性产物重跑后 SHA-256 完全一致。",
     )
+    process_answers = {
+        "数据读取与标签映射": "读取 train_clean.csv 与 test_clean.csv，保留 question、interview_answer、"
+        "clarity_label、evasion_label、president、title、date、url，并映射为统一 text_a/text_b/label/group。",
+        "数据分布与长度分析": "训练集3,448条、测试集308条；核心字段缺失0；训练集Ambivalent 2,040、"
+        "Clear Reply 1,052、Clear Non-Reply 356。结果见图2、图3和图4。",
+        "模型训练": "CPU环境完成7组QEvasion模型；训练集3,388条，主实验耗时253.7秒。",
+        "结果生成": "生成metrics_summary.json、table3_model_comparison.csv、table4_classification_report.csv、"
+        "predictions_best_qevasion.csv及混淆矩阵。",
+        "复现验证": "重新执行完整数据流程并比较七项SHA-256，结果全部一致；QNLI迁移耗时264.8秒。",
+    }
+    for prefix, answer in process_answers.items():
+        process_paragraph = insert_answer_after(
+            find_paragraph(process_record.cell(1, 0), prefix),
+            answer,
+        )
+        if prefix == "模型训练":
+            insert_picture_caption_after(
+                process_paragraph,
+                figures["model_comparison"],
+                "过程结果图  七组QEvasion模型的Accuracy与Macro-F1。多数类和无权重模型的Accuracy较高，"
+                "但MiniLM分块交互模型的Macro-F1最高。",
+                4.8,
+            )
     table3 = process_cell.tables[1]
     fill_table3(table3)
     find_paragraph(process_cell, "表3").paragraph_format.page_break_before = True
     p_table4 = find_paragraph(process_cell, "表4")
+    p_table4.paragraph_format.page_break_before = True
     p_analysis = p_table4.insert_paragraph_before()
     format_paragraph(p_analysis)
     run = p_analysis.add_run(
@@ -448,8 +687,41 @@ def build_template_report() -> Path:
     analysis_cell = top.rows[3].cells[0]
     table5 = analysis_cell.tables[1]
     set_row_no_split(top.rows[3])
+    analysis_question_cell = analysis_cell.tables[0].cell(1, 0)
+    question_1 = insert_answer_after(
+        find_paragraph(analysis_question_cell, "哪个类别最难"),
+        "Clear Non-Reply 支持数只有23，且与Ambivalent边界重合最多。模型中该类别Recall为52.17%，"
+        "Precision仅24.49%；Ambivalent有27条被误判为Clear Non-Reply，Clear Reply也有10条被误判为Clear Non-Reply。",
+    )
+    insert_picture_caption_after(
+        question_1,
+        figures["confusion"],
+        "分析图1  最佳模型混淆矩阵。对角线为正确预测，Clear Non-Reply一列包含较多来自其他类别的误判。",
+        4.4,
+    )
+    insert_answer_after(
+        find_paragraph(analysis_question_cell, "TF-IDF基线"),
+        "TF-IDF 主要依赖否定词、转折词、回答长度和问题中的实体词。balanced设置提高了少数类召回，"
+        "但容易把长而空泛的回答判为Ambivalent；无权重模型则倾向预测多数类。",
+    )
+    question_3 = insert_answer_after(
+        find_paragraph(analysis_question_cell, "预训练模型相对"),
+        "MiniLM分块交互模型主要提升Ambivalent和Clear Non-Reply的召回：Ambivalent Recall为51.46%，"
+        "Clear Non-Reply Recall为52.17%，Macro-F1由拼接基线的35.76%提升到44.99%。",
+    )
+    insert_picture_caption_after(
+        question_3,
+        figures["model_comparison"],
+        "分析图2  QEvasion模型比较。多数类和无权重模型Accuracy较高，但MiniLM分块交互模型取得最高Macro-F1。",
+        4.8,
+    )
+    insert_answer_after(
+        find_paragraph(analysis_question_cell, "模型是否在特定"),
+        "总统来源和采访主题会改变词汇与表达习惯。去除与训练集同源的118条测试样本后，MiniLM在剩余190条上"
+        "Macro-F1为48.33%，高于全体test的44.99%；长回答仍是主要难点，Ambivalent中位回答长度约1,156字符。",
+    )
     append_answer(
-        analysis_cell.tables[0].cell(1, 0),
+        analysis_question_cell,
         "Clear Non-Reply 样本最少且最不稳定；模型对它的召回率提升到 52.17%，但会把部分含糊回答误判为拒答。"
         "TF-IDF 更依赖否定词、转折词和回答长度等表面信号，而 MiniLM 分块模型主要改善了 Ambivalent 与"
         "Clear Non-Reply 的召回。总统来源与采访主题也会影响表达习惯，去除同源采访后 Macro-F1 为 48.33%，"
@@ -470,8 +742,25 @@ def build_template_report() -> Path:
         "“包含答案”，其余两类映射为“不含答案”；适配训练先把源标签映射为二分类。",
     )
     fill_table7(migration_cell.tables[1])
+    migration_question_cell = migration_cell.tables[2].cell(1, 0)
+    insert_answer_after(
+        find_paragraph(migration_question_cell, "政治问答中的"),
+        "共同点是都要求回答提供问题所需信息；区别是QEvasion还区分Ambivalent与Clear Non-Reply，"
+        "QNLI只判断sentence是否entail问题，LCQMC看语义匹配，WildGuardMix看安全拒绝，EZ-STANCE看支持、反对或中立。",
+    )
+    migration_question_2 = insert_answer_after(
+        find_paragraph(migration_question_cell, "原模型直接迁移"),
+        "TF-IDF直接迁移Macro-F1为36.72%，目标域100%训练为58.69%；MiniLM直接迁移为66.20%，"
+        "目标域10%已达到76.22%。直接迁移保留了部分通用语义，但源领域词汇和长度分布不能替代目标域标注。",
+    )
+    insert_picture_caption_after(
+        migration_question_2,
+        figures["transfer"],
+        "迁移分析图  QNLI直接迁移、目标域基线与适配训练比较。直接迁移明显低于目标域训练。",
+        4.8,
+    )
     append_answer(
-        migration_cell.tables[2].cell(1, 0),
+        migration_question_cell,
         "政治问答中的“回避”和 QNLI 的“不含答案”共同点是都没有提供问题所需信息；区别是 QEvasion 还区分"
         "含糊与明确拒答，而 QNLI 只有是否包含答案。直接迁移 Macro-F1 为 36.72%，目标域重训为 58.69%，"
         "说明字段接口和评价流程可复用，但词表、长度处理和决策边界必须重新适配。",
@@ -524,6 +813,11 @@ def build_template_report() -> Path:
     ):
         configure_table_header(table)
     set_row_no_split(document.tables[1].rows[0])
+    for parent_cell in (task_cell, process_cell, analysis_cell, migration_cell):
+        for paragraph in parent_cell.paragraphs:
+            text = paragraph.text.strip()
+            if text.startswith(("表1", "表2", "表3", "表4", "表5", "表7")):
+                paragraph.paragraph_format.keep_with_next = True
     document.save(REPORT)
     return REPORT
 
