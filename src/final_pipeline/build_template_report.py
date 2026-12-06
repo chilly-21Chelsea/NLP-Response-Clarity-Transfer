@@ -9,6 +9,7 @@ from docx.enum.table import WD_ALIGN_VERTICAL
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_LINE_SPACING
 from docx.oxml.ns import qn
 from docx.shared import Inches, Pt, RGBColor
+from docx.table import _Cell
 from docx.text.paragraph import Paragraph
 
 from final_pipeline.common import PROJECT_ROOT, configure_logging
@@ -106,6 +107,10 @@ def set_tc_value(tc, value: object, *, size: float = 8.2) -> None:
     set_run_font(run, "宋体", size, False, BLACK)
 
 
+def spanning_cell(table, row_index: int) -> _Cell:
+    return _Cell(table.rows[row_index]._tr.tc_lst[0], table)
+
+
 def set_no_split(table) -> None:
     for row in table.rows:
         tr_pr = row._tr.get_or_add_trPr()
@@ -189,7 +194,7 @@ def create_template_figures() -> dict[str, Path]:
     return {
         "labels": Path(r"D:\Important\3自然语言处理\NLP_Assignment\fig1_label_distribution.png"),
         "evasion": RESULT_STEP2 / "figures" / "qevasion_evasion_distribution.png",
-        "lengths": Path(r"D:\Important\3自然语言处理\NLP_Assignment\fig2_length_distribution.png"),
+        "lengths": ASSETS / "qevasion_length_boxplots.png",
         "confusion": RESULT_STEP2 / "figures" / "confusion_minilm_chunk_interaction_logreg.png",
         "screenshot": PROJECT_ROOT / "document_work" / "screenshots" / "run_result_screenshot.png",
     }
@@ -304,16 +309,32 @@ def build_template_report() -> Path:
 
     append_answer(
         method.cell(1, 0),
-        "使用 ailsntua/QEvasion，训练集 3,448 条、测试集 308 条；核心字段缺失数为 0。"
-        "原始训练集检测到 46 条完全重复行，按统一空白规范化后删除 60 条重复，正式训练 3,388 条。"
-        "QNLI 使用 nyu-mll/glue 的 qnli 配置，固定 30,000 条训练池和 2,000 条评估集，种子 42。",
+        "安装 datasets、pandas、scikit-learn、matplotlib、seaborn 和 sentence-transformers；使用 "
+        "load_dataset('ailsntua/QEvasion') 读取 train 与 test，并保存下载日期和字段信息。保留 question、"
+        "interview_answer、clarity_label、evasion_label、president、title、date、url，统一构造 text_a、text_b、"
+        "label 和 group 字段。QEvasion 训练集 3,448 条、测试集 308 条，核心字段缺失数为 0；原始训练集有 46 条"
+        "完全重复行，按空白规范化后删除 60 条模型输入重复，正式训练 3,388 条。QNLI 采用 nyu-mll/glue 的 qnli "
+        "配置，固定 30,000 条训练池和 2,000 条评估集，种子 42。",
     )
     append_answer(
         method.cell(3, 0),
         "训练集标签为 Ambivalent 2,040、Clear Reply 1,052、Clear Non-Reply 356；测试集为 206、79、23。"
-        "Ambivalent 占比最高，Clear Non-Reply 最少；回答平均长度 1,663.3 字符，问题平均 84.3 字符。"
-        "训练集与测试集存在 39 个相同采访 URL，随机切分会产生同源泄漏，因此交叉验证按 URL 分组。"
-        "主指标使用 Macro-F1，因为它对三个类别等权，能同时惩罚多数类偏置和少数类漏检。",
+        "question、interview_answer、clarity_label、evasion_label、president、title、date、url 均按文本读取，"
+        "question_order、index、annotator_id 为整数，inaudible、multiple_questions、affirmative_questions 为布尔值。"
+        "训练集核心字段缺失比例为 0%，annotator1、annotator2、annotator3 的缺失比例均为 100%；测试集 question、"
+        "interview_answer、clarity_label 的缺失比例为 0%，title、date、president、evasion_label 的缺失比例均为 100%。"
+        "训练集中 Donald J. Trump 有 1,325 条，Barack Obama 1,010 条，George W. Bush 714 条，Joseph R. Biden 399 条；"
+        "共有 175 个不同 title 和 287 个采访 URL，其中“The President's News Conference”出现 1,626 次。训练集与测试集"
+        "有 39 个相同采访 URL，对应训练集 590 条、测试集 118 条，因此按 URL 分组验证以避免同源泄漏。",
+    )
+    append_answer(
+        method.cell(3, 0),
+        "本任务不能只用 Accuracy 作为主指标。训练集中 Ambivalent 占 59.16%，Clear Non-Reply 只占 10.32%，"
+        "测试集同样明显不均衡。若模型大量预测多数类，Accuracy 可能较高，但少数类 Recall 会很低，模型会掩盖"
+        "明确回答和明确不答上的失败。Macro-F1 先分别计算三个类别的 Precision 和 Recall，再对各类 F1 等权平均；"
+        "它既惩罚漏判少数类，也惩罚把其他类别误判成少数类。由于三个类别的业务代价接近，不能让样本量最大的类别"
+        "主导整体评分；Macro-F1 能与混淆矩阵和类别级指标配合，定位模型究竟在哪个类别失效，因此比 Accuracy 更能"
+        "反映模型是否真正区分明确回答、含糊回答和明确不答。",
     )
     fill_table1(table1)
     p_table2 = find_paragraph(task_cell, "表2")
@@ -325,6 +346,28 @@ def build_template_report() -> Path:
     )
     set_run_font(run, "宋体", 9.2, False, BLACK)
     fill_table2(table2)
+    append_answer(
+        spanning_cell(table1, 6),
+        "基线A把 question 与 interview_answer 用“[SEP]”拼接，比较词级 unigram 和 unigram+bigram，并比较 "
+        "class_weight=None 与 balanced；TF-IDF 使用 min_df=2、max_df=0.98、sublinear_tf=True，逻辑回归 C=2.0、"
+        "max_iter=4000、种子 42。基线B使用 all-MiniLM-L6-v2：拼接基线将回答截成前1,400字符和后600字符并编码；"
+        "改进模型分别编码问题与回答首、中、尾三个1,200字符片段，再拼接问题向量、回答均值、回答最大值、绝对差、"
+        "乘积和11维文本统计量，逻辑回归 C 通过 GroupKFold 选择为1.0。",
+    )
+    append_answer(
+        spanning_cell(table1, 8),
+        "所有实验固定 Python、NumPy、scikit-learn 和分类器随机种子42。TF-IDF 输入不固定截断；MiniLM 拼接基线"
+        "最多使用约2,200字符；分块模型最多3个回答片段，每片1,200字符。逻辑回归不涉及学习率，训练轮数记录为"
+        "max_iter=4000或5000。输出包含 gold、prediction、is_error、各类别概率和 confidence。主实验耗时253.7秒，"
+        "QNLI迁移耗时264.8秒；第一步七项确定性文件经第二次运行与 SHA-256 校验完全一致。",
+    )
+    append_answer(
+        spanning_cell(table1, 10),
+        "主指标为 Macro-F1，辅助指标为 Accuracy、各类 Precision、Recall、F1 和混淆矩阵。QEvasion 保留官方 test "
+        "作为主测试集，并在训练集上采用按采访 URL 分组的5折 GroupKFold；另在删除同源采访后的190条测试子集上"
+        "做敏感性分析。QNLI 固定30,000条训练池和2,000条评估集，数据效率实验比较10%、30%、100%三个比例，"
+        "种子为42、52、62并报告均值和标准差。直接迁移、目标域基线和适配训练统一采用二分类标签口径。",
+    )
     append_answer(
         task_cell,
         "所有模型固定随机种子 42。TF-IDF 使用词级 1-gram 或 1-2 gram、min_df=2、max_df=0.98、"
@@ -390,8 +433,8 @@ def build_template_report() -> Path:
     insert_picture_before(p_fig2, figures["lengths"], 5.2)
     replace_with_caption(
         p_fig2,
-        "图4  不同清晰度标签下的问题与回答平均长度。回答远长于问题，Ambivalent 的回答最长；"
-        "直接截断会遗漏中后段语义，因此改进模型采用问题与回答首、中、尾片段的交互编码。",
+        "图4  不同清晰度标签下的问题与回答长度箱线图。两组均显示回答长度远大于问题，且 Ambivalent 的中位长度"
+        "和上四分位较高；直接截断会遗漏中后段语义，因此改进模型采用问题与回答首、中、尾片段的交互编码。",
     )
 
     p_fig3 = find_paragraph(process_cell, "图3：")

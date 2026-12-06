@@ -15,6 +15,10 @@ if (-not (Test-Path -LiteralPath (Join-Path $Root "data\qevasion\train_clean.csv
 
 $ReportPython = $PythonExe
 $env:NLP_OUTPUTS = Join-Path $Root "outputs"
+& $ReportPython (Join-Path $Root "src\final_pipeline\make_length_boxplots.py")
+if ($LASTEXITCODE -ne 0) {
+    throw "Length distribution figure generation failed with exit code $LASTEXITCODE"
+}
 & $ReportPython (Join-Path $Root "src\final_pipeline\build_reports.py")
 
 if ($LASTEXITCODE -ne 0) {
