@@ -196,6 +196,72 @@ def tighten_table(table, *, top_bottom: int = 20, left_right: int = 60) -> None:
                 node.set(qn("w:type"), "dxa")
 
 
+def fit_table_width(table, target_width: int = 7900) -> None:
+    tbl = table._tbl
+    grid_columns = list(tbl.tblGrid.gridCol_lst)
+    original_widths = [
+        int(column.get(qn("w:w"))) if column.get(qn("w:w")) else 1
+        for column in grid_columns
+    ]
+    original_total = max(sum(original_widths), 1)
+    scaled_widths = [
+        max(1, int(round(width * target_width / original_total)))
+        for width in original_widths
+    ]
+    scaled_widths[-1] += target_width - sum(scaled_widths)
+    for column, width in zip(grid_columns, scaled_widths):
+        column.set(qn("w:w"), str(width))
+
+    tbl_pr = tbl.tblPr
+    tbl_w = tbl_pr.find(qn("w:tblW"))
+    if tbl_w is None:
+        tbl_w = OxmlElement("w:tblW")
+        tbl_pr.append(tbl_w)
+    tbl_w.set(qn("w:w"), str(target_width))
+    tbl_w.set(qn("w:type"), "dxa")
+
+    tbl_ind = tbl_pr.find(qn("w:tblInd"))
+    if tbl_ind is None:
+        tbl_ind = OxmlElement("w:tblInd")
+        tbl_pr.append(tbl_ind)
+    tbl_ind.set(qn("w:w"), "0")
+    tbl_ind.set(qn("w:type"), "dxa")
+
+    layout = tbl_pr.find(qn("w:tblLayout"))
+    if layout is None:
+        layout = OxmlElement("w:tblLayout")
+        tbl_pr.append(layout)
+    layout.set(qn("w:type"), "fixed")
+
+    for row in table.rows:
+        grid_index = 0
+        for tc in row._tr.tc_lst:
+            span = int(tc.grid_span or 1)
+            width = sum(scaled_widths[grid_index : grid_index + span])
+            tc_pr = tc.get_or_add_tcPr()
+            tc_w = tc_pr.find(qn("w:tcW"))
+            if tc_w is None:
+                tc_w = OxmlElement("w:tcW")
+                tc_pr.append(tc_w)
+            tc_w.set(qn("w:w"), str(width))
+            tc_w.set(qn("w:type"), "dxa")
+            grid_index += span
+
+
+def fit_all_nested_tables(document: Document, target_width: int = 7900) -> None:
+    def visit(cell) -> None:
+        for table in cell.tables:
+            fit_table_width(table, target_width)
+            for row in table.rows:
+                for child_cell in row.cells:
+                    visit(child_cell)
+
+    for outer_table in document.tables:
+        for row in outer_table.rows:
+            for cell in row.cells:
+                visit(cell)
+
+
 def insert_picture_before(anchor, path: Path, width: float) -> None:
     paragraph = anchor.insert_paragraph_before()
     paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -767,41 +833,20 @@ def build_template_report() -> Path:
     )
 
     conclusion_cell = document.tables[1].rows[0].cells[0]
-    append_answer(
-        conclusion_cell,
-        "本实验的核心认识是，问答回避检测不是普通情感分类。模型必须判断回答是否真正覆盖问题所需信息，"
-        "同一段话可能既包含短明确句，又包含大量背景、转折和后续拒答。数据集类别不均衡明显，Ambivalent 占"
-        "训练集 59.16%，Clear Non-Reply 只有 10.32%，多数类基线 Accuracy 为 66.88%，但 Macro-F1 仅 26.72%。"
-        "因此主指标采用 Macro-F1，并结合类别级 Precision、Recall、F1 和混淆矩阵判断模型是否真正识别少数类。",
-        lead="实验总结：",
-        size=9.5,
-    )
-    append_answer(
-        conclusion_cell,
-        "传统词级 TF-IDF balanced 的 Macro-F1 为 40.94%，训练快且可解释，但对否定、转折和长回答中的主题转换不敏感。"
-        "MiniLM 拼接基线只有 35.76%，原因是直接截断丢失回答中后段信息。改进模型把回答切成首、中、尾三个片段，"
-        "并加入问题-回答交互和文本统计特征，将 Macro-F1 提升到 44.99%。最典型错误是长回答开头有明确短句但结尾转题，"
-        "以及明确拒答后又继续解释政策。后续可引入句对 Transformer 微调、信息要件覆盖度、转折词位置和阈值校准。",
-        lead="模型差异与改进：",
-        size=9.5,
-    )
-    append_answer(
-        conclusion_cell,
-        "QNLI 迁移验证了统一 text_a/text_b 接口、标签适配器、随机种子和评价流程可以复用；需要修改的是领域词表、"
-        "文本长度处理和目标域分类器。TF-IDF 直接迁移只有 36.72% Macro-F1，而 MiniLM 直接迁移达到 66.20%；"
-        "目标域 MiniLM 在使用 10% 训练池时已达到 76.22%。实验中还遇到超长回答、同源采访泄漏和中文路径输出乱码等问题，"
-        "分别通过分块编码、按采访 URL 分组验证和显式 UTF-8 输出解决。",
-        lead="迁移与工程经验：",
-        size=9.5,
-    )
-
-    for paragraph in conclusion_cell.paragraphs:
-        if paragraph.text.startswith(("实验总结：", "模型差异与改进：", "迁移与工程经验：")):
-            paragraph.paragraph_format.line_spacing = 1.05
-            paragraph.paragraph_format.space_before = Pt(1)
-            paragraph.paragraph_format.space_after = Pt(1)
-            for run in paragraph.runs:
-                run.font.size = Pt(9.0)
+    conclusion_answers = {
+        "问答回避检测与普通情感分类相比": "普通情感分类判断文本自身倾向，问答回避检测判断回答是否覆盖问题所需信息。"
+        "同一回答可能先给出明确短句，再转向背景或拒答，标签取决于多个语段共同构成的整体语义，因此边界更复杂。",
+        "传统基线与预训练模型": "TF-IDF balanced 的 Macro-F1 为40.94%，速度快、可解释，但依赖否定词、转折词和长度；"
+        "MiniLM 拼接基线因截断只有35.76%，改进分块交互模型保留首中尾信息并加入文本特征，Macro-F1提升到44.99%。",
+        "最典型的错误类型": "最常见的是把长而空泛或隐式回答判为明确回答，其次是关键短句被后续长回答淹没，"
+        "以及拒绝回答后继续解释政策造成标签边界模糊。改进方向包括句对 Transformer 微调、问题要件覆盖度和阈值校准。",
+        "迁移到新数据场景时": "统一 text_a/text_b 接口、标签适配器、随机种子和评价流程能够直接复用；"
+        "需要修改的是领域词表、文本长度处理、分类器和决策边界。TF-IDF 直接迁移只有36.72%，MiniLM直接迁移达到66.20%。",
+        "实验过程中遇到的工程或分析困难": "主要困难是超长回答、同源采访泄漏和中文路径输出乱码。处理方法是采用分块编码、"
+        "按采访URL分组验证与同源测试清理，并显式使用UTF-8；第一步七项输出经SHA-256重跑校验完全一致。",
+    }
+    for prefix, answer in conclusion_answers.items():
+        insert_answer_after(find_paragraph(conclusion_cell, prefix), answer, size=9.0)
 
     for table in (
         table1,
@@ -818,6 +863,7 @@ def build_template_report() -> Path:
             text = paragraph.text.strip()
             if text.startswith(("表1", "表2", "表3", "表4", "表5", "表7")):
                 paragraph.paragraph_format.keep_with_next = True
+    fit_all_nested_tables(document, target_width=7900)
     document.save(REPORT)
     return REPORT
 

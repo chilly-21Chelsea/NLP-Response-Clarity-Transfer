@@ -8,7 +8,7 @@ cbf2d9fb774d9119f463686d5354b634b4f1d72e413d589888b18a1937d648e3  assets/figures
 18e128edf295027449bff516585067cc82d2d73886455ab4a3bc04ac76e6589a  configs/step1.json
 e18314cde5c2b6c7d4b77be78a440071ffd4425b3d6097bd5aaf12437628bcb0  data/README.md
 034a8b30d12a4ff568e236a8f89c6cf9dcaa55fb1591f2eaf828e7b88855357b  docs/reports/?????_????????????????????.docx
-55131efa7f31b7eaf5d9ac78562ea7012a16e22609635981be2aa8ff79f3a115  docs/reports/????_????????????????.docx
+20ea4d28af3ccaefe6dfb113e5cfe2aa4e063bec30475f07007c476751494934  docs/reports/????_????????????????.docx
 66ed74cf9ad0de20cbd808c58ef478fac417b58902c5e45eaa591af418df50f0  docs/REPRODUCIBILITY.md
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  logs/build_reports.log
 d94d3e5f963378949ea061a106057a7b7d136fb5f684c32ec01ed4cafe972da1  logs/download_qevasion.log
@@ -102,7 +102,7 @@ e93f8a32d8e9e3b4820ae7470e7518535a0147243e188656b7095610fc29d064  run_step3.ps1
 9f37cad296b9c8514f8d613e353a0d15c3cd145c2fa2d95f06200e565d61f2ab  run_step4.ps1
 384ce89ba3a8167d0ce16b689bfef328e6607a3b9b1d18f93728d228bb3ebdde  src/final_pipeline/__init__.py
 8ac4cd38d6d49cf96317cb899e2bbc2cdff2a627e94681ea787217961503fa9c  src/final_pipeline/build_reports.py
-14031509e644c6112cbd4bc95911a9bdf948eb5817bf94882c979174475cc34b  src/final_pipeline/build_template_report.py
+3c833ddbafd574f42977f2bceb4f7c4728e13fe7ae9b3d76308f38b809c02123  src/final_pipeline/build_template_report.py
 d926030a62cf33ad6d16b5bfbe30a888e703acc893d763073de1f8f1b5ceb660  src/final_pipeline/common.py
 9636945e3d4d52a0d6ec3a87b9a8f3135f2576a8be2577cfd03aacd103938901  src/final_pipeline/download_qevasion.py
 ae6e31176db6d25ac5d8da9254e6e6f28db4ef19663ee86ec62d1000906b994a  src/final_pipeline/experiment_utils.py
