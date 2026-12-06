@@ -1086,15 +1086,9 @@ def build_reports() -> dict[str, str]:
         "pipeline": ASSETS / "method_pipeline.png",
     }
 
-    report_ref = TEMPLATES / "实验报告模板.docx"
-    report_doc = Document(report_ref)
-    style_document(report_doc, body_size=10.5)
-    fill_report_cover(report_doc)
-    move_body_after(report_doc, report_doc.tables[0]._tbl, remove_anchor=True)
-    add_experiment_body(report_doc, figures)
-    add_page_number_footer(report_doc)
-    report_path = REPORTS / "实验报告_对话问答回避检测与跨场景迁移分析.docx"
-    report_doc.save(report_path)
+    from final_pipeline.build_template_report import build_template_report
+
+    report_path = build_template_report()
 
     paper_ref = TEMPLATES / "期末大作业模板.docx"
     paper_doc = Document(paper_ref)

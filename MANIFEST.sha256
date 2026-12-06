@@ -6,7 +6,7 @@ d6daf0728412ac26037d70bf7e56e9c8dc04808375f711f7d9891321fe2caffc  artifact_contr
 18e128edf295027449bff516585067cc82d2d73886455ab4a3bc04ac76e6589a  configs/step1.json
 e18314cde5c2b6c7d4b77be78a440071ffd4425b3d6097bd5aaf12437628bcb0  data/README.md
 034a8b30d12a4ff568e236a8f89c6cf9dcaa55fb1591f2eaf828e7b88855357b  docs/reports/?????_????????????????????.docx
-047733c2581a4cdb1c55688239709bfe76c9ea91f219164323bf20b4da842814  docs/reports/????_????????????????.docx
+c00abc0e096aa54e5af26330cea47a31bdaecf25bd0dfea50caf06109496e9d1  docs/reports/????_????????????????.docx
 66ed74cf9ad0de20cbd808c58ef478fac417b58902c5e45eaa591af418df50f0  docs/REPRODUCIBILITY.md
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  logs/build_reports.log
 d94d3e5f963378949ea061a106057a7b7d136fb5f684c32ec01ed4cafe972da1  logs/download_qevasion.log
@@ -15,7 +15,7 @@ b12cbf3b966c547bf1978d10b268f7c8edf70bfb499a9a47fb3a5ca35cf2157c  logs/step1_dat
 9cb94f92202456b93c5ee43b83aee61d4a6855cff2517e197f62b04701b2bb33  logs/step3_qnli_transfer.log
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  logs/step4_error_and_figures.log
 43618dac0cadf5f20838bb03c21fcd056fe47cf1758fa3fb4872e19c5fc16c9f  README.md
-3dabd10d56dd8fd33fff1d263b60105d214e5d154f6dcd767151006258410ca5  requirements.txt
+9f572070289570fc4c6a2594bae8e75691f9817c7edd88a90d17084e57a14740  requirements.txt
 edf39cc8cca3567eacda8fd688f02820ee96c16f99cf545288f502ac1f43337b  results/final_metrics.json
 162bb7e6414f05116717b71debee5973ade7fae987caf3f40903d94708edcc06  results/README.md
 f8cd0d400b02ed29b4477fda8f99d4aa7443329d1576d9d0e80c5bc5db050810  results/step1/data_audit.json
@@ -99,7 +99,8 @@ e824fe3a2980bf0dd27906f781b3b52578427b42e7cede4897c28b2e51cc48b9  run_step2.ps1
 e93f8a32d8e9e3b4820ae7470e7518535a0147243e188656b7095610fc29d064  run_step3.ps1
 9f37cad296b9c8514f8d613e353a0d15c3cd145c2fa2d95f06200e565d61f2ab  run_step4.ps1
 384ce89ba3a8167d0ce16b689bfef328e6607a3b9b1d18f93728d228bb3ebdde  src/final_pipeline/__init__.py
-a8c1b733c325fec102e902968a5c33c3b662d13a13a0f8323fabc55779771385  src/final_pipeline/build_reports.py
+8ac4cd38d6d49cf96317cb899e2bbc2cdff2a627e94681ea787217961503fa9c  src/final_pipeline/build_reports.py
+69effb11cdf6967bdc80242b0973049fe6381e70dc7795131b3f118bb1d6d149  src/final_pipeline/build_template_report.py
 d926030a62cf33ad6d16b5bfbe30a888e703acc893d763073de1f8f1b5ceb660  src/final_pipeline/common.py
 9636945e3d4d52a0d6ec3a87b9a8f3135f2576a8be2577cfd03aacd103938901  src/final_pipeline/download_qevasion.py
 ae6e31176db6d25ac5d8da9254e6e6f28db4ef19663ee86ec62d1000906b994a  src/final_pipeline/experiment_utils.py
